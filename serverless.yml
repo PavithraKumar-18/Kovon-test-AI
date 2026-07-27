@@ -1,0 +1,82 @@
+service: kovon-ai
+
+plugins:
+  - serverless-offline
+  - serverless-step-functions
+
+custom:
+  pythonRequirements:
+    dockerizePip: non-linux
+    layer: true
+
+provider:
+  name: aws
+  runtime: python3.11
+  architecture: arm64
+  region: ap-south-1
+  stage: ${opt:stage, "dev"}
+  environment:
+    REGION: ${self:provider.region}
+    STAGE: ${self:provider.stage}
+    MONGO_URI: ${ssm:/kovon/nurse/${self:provider.stage}/MONGO_URI}
+    NURSE_DB_NAME: ${ssm:/kovon/nurse/${self:provider.stage}/NURSE_DB_NAME}
+    OPEN_ROUTER_API_KEY: ${ssm:/kovon/ai/${self:provider.stage}/OPEN_ROUTER_API_KEY}
+
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: "*"
+
+functions:
+  healthCheck:
+    handler: src/health/handler.handler
+    layers:
+      - { Ref: PythonRequirementsLambdaLayer }
+    events:
+      - http:
+          path: /health
+          method: get
+          cors: true
+
+  processCallTranscriptionTask:
+    handler: src/functions/processCallTranscription.handler
+    layers:
+      - { Ref: PythonRequirementsLambdaLayer }
+
+  chat:
+    handler: src/functions/chat.lambda_handler
+    layers:
+      - { Ref: PythonRequirementsLambdaLayer }
+    events:
+      - http:
+          path: /chat
+          method: post
+          cors: true
+
+  transcriptAnalysis:
+    handler: src/functions/transcript_analysis.lambda_handler
+    layers:
+      - { Ref: PythonRequirementsLambdaLayer }
+    events:
+      - http:
+          path: /analyze-transcript
+          method: post
+          cors: true
+
+stepFunctions:
+  stateMachines:
+    processCallTranscription:
+      name: ProcessCallTranscription-${self:provider.stage}
+      definition:
+        StartAt: ProcessTranscription
+        States:
+          ProcessTranscription:
+            Type: Task
+            Resource:
+              Fn::GetAtt: [processCallTranscriptionTask, Arn]
+            End: true

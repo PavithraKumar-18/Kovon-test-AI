@@ -1,0 +1,17 @@
+*package-lock.*
+node_modules
+*.serverless
+*.esbuild*
+**.idea
+test*
+.env
+*/.vscode/settings.json
+.vscode
+.vscode/*
+candidate/.vscode/settings.json
+./docs
+dist
+candidate/docs/*
+__pycache__/
+.env
+venv

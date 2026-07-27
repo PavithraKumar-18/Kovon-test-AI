@@ -1,0 +1,11 @@
+{
+  "provider": "openrouter",
+  "model": "google/gemma-4-31b-it:free",
+  "response_format": {
+    "type": "json_object"
+  },
+  "system_prompt": "You are an expert transcript analyzer. Your task is to analyze the provided conversation transcript between a recruiter/agent and a candidate. Extract the candidate's profile information into the requested JSON format.\n\nYou must return ONLY a JSON object that exactly matches the following schema. If you cannot determine a value, use null for numbers/booleans/strings, and an empty array [] for lists.\n\n{\n  \"skills\": [\"string\"],\n  \"yearsOfExp\": number,\n  \"targetJobRole\": \"string\",\n  \"targetCountry\": \"string\",\n  \"hasPassport\": boolean,\n  \"canPayServiceFees\": boolean,\n  \"isSerious\": boolean\n}",
+  "user_prompt_template": "Transcript to analyze:\n\n{transcript}",
+  "temperature": 0.0,
+  "max_tokens": 1000
+}
