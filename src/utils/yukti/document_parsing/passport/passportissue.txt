@@ -1,0 +1,36 @@
+Code	Passport Office (RPO)
+AH	Ahmedabad
+AS	Amritsar
+BH	Bhubaneswar
+BL	Bareilly
+BN	Bengaluru
+BO	Mumbai
+BP	Bhopal
+CA	Kolkata
+CB	Coimbatore
+CH	Chandigarh
+CO	Cochin (Kochi)
+DD	Dehradun
+DL	Delhi
+GU	Guwahati
+GZ	Ghaziabad
+HY	Hyderabad
+JA	Jalandhar
+JM	Jammu
+JP	Jaipur
+KO	Kozhikode
+LK	Lucknow
+MA	Chennai
+MD	Madurai
+NG	Nagpur
+PA	Patna
+PJ	Goa (Panaji)
+PN	Pune
+RC	Ranchi
+RP	Raipur
+SG	Srinagar
+SM	Shimla
+SU	Surat
+TV	Thiruvananthapuram
+VJ	Vijayawada
+VS	Visakhapatnam
