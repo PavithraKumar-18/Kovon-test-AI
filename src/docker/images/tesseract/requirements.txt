@@ -1,0 +1,13 @@
+# Standalone Tesseract OCR endpoint.
+# Deliberately not pulling in paddlepaddle/opencv here -- Tesseract has no
+# learned model to version, it's a CPU binary + language data. Keeping this
+# image separate and light means its cold start is much cheaper than
+# PaddleOCR's, and a bad deploy here can't take down PaddleOCR.
+
+Pillow
+pytesseract
+pypdfium2
+fastapi
+uvicorn[standard]
+gunicorn
+python-multipart

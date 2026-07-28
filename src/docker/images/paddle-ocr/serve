@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# SageMaker always runs `docker run <image> serve`, so it expects an
+# executable named exactly "serve" somewhere on PATH.
+set -e
+exec gunicorn -k uvicorn.workers.UvicornWorker -w 1 --timeout 120 -b 0.0.0.0:8080 app:app

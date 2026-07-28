@@ -1,0 +1,16 @@
+# Standalone PaddleOCR OCR endpoint.
+# Deliberately NOT using torch/transformers here (Resume's original config used
+# engine="transformers" with PP-OCRv6_small_det/rec). This endpoint is shared
+# by both Resume and Passport, so we default to PaddleOCR's plain config
+# (same one Passport already used) to keep the image light and cold starts
+# fast on SageMaker Serverless. See README.md "Config decision" section.
+
+paddleocr==3.7.0
+paddlepaddle==3.2.2
+opencv-python-headless==4.10.0.84
+numpy
+Pillow
+fastapi
+uvicorn[standard]
+gunicorn
+python-multipart
