@@ -21,18 +21,24 @@ provider:
     MONGO_URI: ${ssm:/kovon/nurse/${self:provider.stage}/MONGO_URI}
     NURSE_DB_NAME: ${ssm:/kovon/nurse/${self:provider.stage}/NURSE_DB_NAME}
     OPEN_ROUTER_API_KEY: ${ssm:/kovon/ai/${self:provider.stage}/OPEN_ROUTER_API_KEY}
-    # Both endpoints must exist and be InService in SageMaker before
-    # documentRouter is invoked -- see the deploy runbook (Stage 2).
-    PADDLEOCR_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint
-    TESSERACT_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint
+    # CORRECTED: these are NOT stage-parameterized, unlike the SSM values
+    # above. Confirmed via `aws ssm get-parameters-by-path` that SSM only
+    # has a /dev/ tree (no /prod/) for MONGO_URI/NURSE_DB_NAME/
+    # OPEN_ROUTER_API_KEY, while the SageMaker endpoints are a separate
+    # shared resource that only exists as -prod, with no -dev counterpart.
+    # These two subsystems are on independent lifecycles in this AWS
+    # account -- deploying this app with --stage dev (to match the real
+    # SSM tree) still correctly hits the one real OCR endpoint pair.
+    PADDLEOCR_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint-prod
+    TESSERACT_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint-prod
     # passport_logic.py (untouched -- see its own inline comments) reads
     # its OWN env var names, with a _NAME suffix, and expects a plain
     # endpoint name, not an ARN (no ARN-stripping logic in that file).
     # These are separate from PADDLEOCR_ENDPOINT/TESSERACT_ENDPOINT above
     # on purpose -- documentRouter's config.py is ARN-aware and doesn't
     # need this pair.
-    PADDLEOCR_ENDPOINT_NAME: paddleocr-endpoint
-    TESSERACT_ENDPOINT_NAME: tesseract-endpoint
+    PADDLEOCR_ENDPOINT_NAME: paddleocr-endpoint-prod
+    TESSERACT_ENDPOINT_NAME: tesseract-endpoint-prod
 
   iam:
     role:
@@ -49,8 +55,8 @@ provider:
           Action:
             - sagemaker:InvokeEndpoint
           Resource:
-            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint
-            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint
+            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint-prod
+            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint-prod
         # Added: needed for the ${ssm:...} values above to actually
         # resolve at runtime as well as deploy time, and for any direct
         # ssm.get_parameter() calls your code makes.
