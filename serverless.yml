@@ -21,24 +21,24 @@ provider:
     MONGO_URI: ${ssm:/kovon/nurse/${self:provider.stage}/MONGO_URI}
     NURSE_DB_NAME: ${ssm:/kovon/nurse/${self:provider.stage}/NURSE_DB_NAME}
     OPEN_ROUTER_API_KEY: ${ssm:/kovon/ai/${self:provider.stage}/OPEN_ROUTER_API_KEY}
-    # CORRECTED: these are NOT stage-parameterized, unlike the SSM values
-    # above. Confirmed via `aws ssm get-parameters-by-path` that SSM only
-    # has a /dev/ tree (no /prod/) for MONGO_URI/NURSE_DB_NAME/
-    # OPEN_ROUTER_API_KEY, while the SageMaker endpoints are a separate
-    # shared resource that only exists as -prod, with no -dev counterpart.
-    # These two subsystems are on independent lifecycles in this AWS
-    # account -- deploying this app with --stage dev (to match the real
-    # SSM tree) still correctly hits the one real OCR endpoint pair.
-    PADDLEOCR_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint-prod
-    TESSERACT_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint-prod
+    # CORRECTED AGAIN: confirmed via `aws sts get-caller-identity` that this
+    # Lambda deploys into account 302263055704 -- and THAT account has its
+    # own paddleocr-endpoint/tesseract-endpoint (no -prod suffix), both
+    # InService. The earlier -prod pair lives in a completely different
+    # account (783764585404) that this deploy has no access to and was
+    # never the right target. ${aws:accountId} below already resolves
+    # correctly to 302263055704 automatically at deploy time -- no
+    # hardcoding needed, just the plain endpoint names.
+    PADDLEOCR_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint
+    TESSERACT_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint
     # passport_logic.py (untouched -- see its own inline comments) reads
     # its OWN env var names, with a _NAME suffix, and expects a plain
     # endpoint name, not an ARN (no ARN-stripping logic in that file).
     # These are separate from PADDLEOCR_ENDPOINT/TESSERACT_ENDPOINT above
     # on purpose -- documentRouter's config.py is ARN-aware and doesn't
     # need this pair.
-    PADDLEOCR_ENDPOINT_NAME: paddleocr-endpoint-prod
-    TESSERACT_ENDPOINT_NAME: tesseract-endpoint-prod
+    PADDLEOCR_ENDPOINT_NAME: paddleocr-endpoint
+    TESSERACT_ENDPOINT_NAME: tesseract-endpoint
 
   iam:
     role:
@@ -55,8 +55,8 @@ provider:
           Action:
             - sagemaker:InvokeEndpoint
           Resource:
-            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint-prod
-            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint-prod
+            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint
+            - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint
         # Added: needed for the ${ssm:...} values above to actually
         # resolve at runtime as well as deploy time, and for any direct
         # ssm.get_parameter() calls your code makes.
