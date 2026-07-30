@@ -15,30 +15,24 @@ provider:
   architecture: arm64
   region: ap-south-1
   stage: ${opt:stage, "dev"}
+  # Explicit list, NOT '*/*' -- a wildcard here would also base64-encode
+  # application/json bodies, breaking chat.py/transcript_analysis.py's
+  # plain json.loads(event['body']). These are only listed so that if
+  # chat/health/analyze-transcript ever accept a file upload later, it
+  # won't hit the same binary-corruption issue documentRouter had.
+  apiGateway:
+    binaryMediaTypes:
+      - 'multipart/form-data'
+      - 'application/pdf'
+      - 'image/*'
   environment:
     REGION: ${self:provider.region}
     STAGE: ${self:provider.stage}
     MONGO_URI: ${ssm:/kovon/nurse/${self:provider.stage}/MONGO_URI}
     NURSE_DB_NAME: ${ssm:/kovon/nurse/${self:provider.stage}/NURSE_DB_NAME}
     OPEN_ROUTER_API_KEY: ${ssm:/kovon/ai/${self:provider.stage}/OPEN_ROUTER_API_KEY}
-    # CORRECTED AGAIN: confirmed via `aws sts get-caller-identity` that this
-    # Lambda deploys into account 302263055704 -- and THAT account has its
-    # own paddleocr-endpoint/tesseract-endpoint (no -prod suffix), both
-    # InService. The earlier -prod pair lives in a completely different
-    # account (783764585404) that this deploy has no access to and was
-    # never the right target. ${aws:accountId} below already resolves
-    # correctly to 302263055704 automatically at deploy time -- no
-    # hardcoding needed, just the plain endpoint names.
+    # env variable for paddleocr endpoint
     PADDLEOCR_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint
-    TESSERACT_ENDPOINT: arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint
-    # passport_logic.py (untouched -- see its own inline comments) reads
-    # its OWN env var names, with a _NAME suffix, and expects a plain
-    # endpoint name, not an ARN (no ARN-stripping logic in that file).
-    # These are separate from PADDLEOCR_ENDPOINT/TESSERACT_ENDPOINT above
-    # on purpose -- documentRouter's config.py is ARN-aware and doesn't
-    # need this pair.
-    PADDLEOCR_ENDPOINT_NAME: paddleocr-endpoint
-    TESSERACT_ENDPOINT_NAME: tesseract-endpoint
 
   iam:
     role:
@@ -49,33 +43,23 @@ provider:
             - logs:CreateLogStream
             - logs:PutLogEvents
           Resource: "*"
-        # Added: without this, every OCR call from documentRouter fails
-        # with AccessDenied -- this was the #1 flagged gap last time.
+        # required: documentRouter calls sagemaker_runtime.invoke_endpoint()
+        # directly for OCR; without this every call fails with AccessDenied
         - Effect: Allow
           Action:
             - sagemaker:InvokeEndpoint
           Resource:
             - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/paddleocr-endpoint
             - arn:aws:sagemaker:${self:provider.region}:${aws:accountId}:endpoint/tesseract-endpoint
-        # Added: needed for the ${ssm:...} values above to actually
-        # resolve at runtime as well as deploy time, and for any direct
-        # ssm.get_parameter() calls your code makes.
+        # required: documentRouter's S3-reference upload mode calls
+        # s3.get_object() directly. Bucket name below is literal per the
+        # example given (kovon-docs-parser-dev) -- if there's a separate
+        # bucket per stage, parameterize this to match.
         - Effect: Allow
           Action:
-            - ssm:GetParameter
-            - ssm:GetParameters
+            - s3:GetObject
           Resource:
-            - arn:aws:ssm:${self:provider.region}:${aws:accountId}:parameter/kovon/ai/${self:provider.stage}/*
-            - arn:aws:ssm:${self:provider.region}:${aws:accountId}:parameter/kovon/nurse/${self:provider.stage}/*
-        # Added: only needed if openrouter_client.py's Secrets Manager
-        # fallback path ever actually runs (OPEN_ROUTER_API_KEY from SSM
-        # is the primary path and doesn't need this). Safe to remove if
-        # you're confident that fallback will never be hit.
-        - Effect: Allow
-          Action:
-            - secretsmanager:GetSecretValue
-          Resource:
-            - arn:aws:secretsmanager:${self:provider.region}:${aws:accountId}:secret:openrouter-api-key-*
+            - arn:aws:s3:::kovon-docs-parser-dev/*
 
 functions:
   healthCheck:
@@ -113,19 +97,18 @@ functions:
           method: post
           cors: true
 
-  # Added: this function existed in src/functions/ but had no entry here,
-  # so it would never actually deploy or get a route.
   documentRouter:
     handler: src/functions/documentRouter.lambda_handler
     layers:
       - { Ref: PythonRequirementsLambdaLayer }
-    timeout: 300     # must exceed the 280s SageMaker read-timeout in shared/clients.py, plus margin
+    timeout: 300     # OCR via SageMaker can take up to the 280s read-timeout in shared/clients.py, plus margin
     memorySize: 1024
-    events:
-      - http:
-          path: /classify-document
-          method: post
-          cors: true
+    # Function URL, not an `http:` event: API Gateway (REST or HTTP API)
+    # hard-caps Lambda-proxy integrations at ~29-30s, which this OCR call
+    # can legitimately exceed. A Function URL talks to the Lambda directly
+    # and honors the 300s timeout above instead.
+    url:
+      cors: true
 
 stepFunctions:
   stateMachines:

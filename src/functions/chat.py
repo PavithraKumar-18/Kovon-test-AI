@@ -1,6 +1,6 @@
 import json
 import asyncio
-from src.yukti.llm.workflow import WorkflowRunner
+from src.utils.yukti.llm.workflow import WorkflowRunner
 
 # Initialize the workflow runner outside the handler so it can be reused across lambda invocations
 runner = WorkflowRunner()

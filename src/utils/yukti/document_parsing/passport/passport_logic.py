@@ -1328,11 +1328,7 @@ def merge_ocr_fields(paddle_text: str, tess_text: str, office_mapping: dict) -> 
 
         validation_info[field_name] = val_detail
 
-    return {
-        "paddle_ocr": {"text": paddle_text, **paddle_validated},
-        "tesseract_ocr": {"text": tess_text, **tess_validated},
-        "final_result": final_result
-    }
+    return final_result
 
 
 
