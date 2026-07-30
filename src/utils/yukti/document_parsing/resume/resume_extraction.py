@@ -109,7 +109,6 @@ def parse_resume(file_bytes: bytes, content_type: str) -> dict:
                 "extraction_method": extraction["extraction_method"],
                 "llm_model": config.OPENROUTER_MODEL,
             },
-            "extracted_text": extracted_text,
         }
     finally:
         if tmp_path and os.path.exists(tmp_path):
